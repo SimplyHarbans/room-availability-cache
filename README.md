@@ -1,4 +1,25 @@
-# JavaScript collections · lookup and eviction
+# JavaScript collections · availability under delayed responses
+
+An earlier search said a room was free. A later search said it was taken. The earlier response arrived last. Which answer should the desk display?
+
+```js
+const {AvailabilityCache} = require('./availability');
+const desk = new AvailabilityCache({capacity: 50, ttlMs: 5000});
+const slot = 'Loft/2026-09-18T09:00Z/60min';
+const earlier = desk.begin(slot);
+const later = desk.begin(slot);
+later({revision: 12, available: false});
+earlier({revision: 11, available: true}); // ignored
+desk.get(slot); // false while fresh
+desk.advance(13); // the server announces a calendar change
+desk.get(slot); // undefined, request fresh data
+```
+
+The [availability cache](availability.js) wraps the LRU below. Use one instance per calendar, a stable key for every distinct query, and a single increasing revision shared by that calendar. A change discards all entries, even for other rooms. This conservative choice prevents an evicted key from accepting an older revision without keeping an unbounded list of previously seen keys.
+
+Call `begin` as the request leaves the client. Expiry includes network delay. A cache miss returns `undefined`, so a known occupied slot remains distinct from an unknown one. Callers must discard replies the callback rejects. Always recheck the slot at reservation time. The [tests](availability.test.js) use an injected clock to reproduce arrivals out of order and expiry at the exact deadline.
+
+## Pair lookup and eviction
 
 A pair search needs the oldest matching index. A cache needs the most recently read key. In both problems the choice of *when to update the collection* determines the answer.
 
@@ -7,7 +28,7 @@ A pair search needs the oldest matching index. A cache needs the most recently r
 Use Node.js 20 or later. No package installation is required.
 
 ```sh
-node --test algorithms.test.js
+node --test algorithms.test.js availability.test.js
 ```
 
 ## Try the examples

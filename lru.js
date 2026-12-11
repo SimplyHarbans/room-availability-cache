@@ -14,6 +14,9 @@ class LruCache {
 
     get size() { return this.#items.size; }
     has(key) { return this.#items.has(key); }
+    peek(key) { return this.#items.get(key); }
+    delete(key) { return this.#items.delete(key); }
+    clear() { this.#items.clear(); }
 
     get(key) {
         if (!this.has(key)) return undefined;
