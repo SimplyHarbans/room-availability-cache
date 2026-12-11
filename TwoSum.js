@@ -1,36 +1,36 @@
-/**
- Given an array of integers nums and an integer target, return indices of the two numbers such that they add up to target.
- You may assume that each input would have exactly one solution, and you may not use the same element twice.
- You can return the answer in any order.
- Example 1:
- Input: nums = [2,7,11,15], target = 9
- Output: [0,1]
- Output: Because nums[0] + nums[1] == 9, we return [0, 1].
- Example 2:
- Input: nums = [3,2,4], target = 6
- Output: [1,2]
- Example 3:
- Input: nums = [3,3], target = 6
- Output: [0,1]
- **/
-const twoSum = function (nums, target) {
-    let map = new Map;
-    for (let i = 0; i < nums.length; i++) {
-        let complement = target - nums[i];
-        if (map.has(complement)) {
-            return [map.get(complement), i]
-        }
-        map.set(nums[i], i);
-    }
-};
+'use strict';
 
-
-const twoSum2 = function(nums, target) {
-    const comp = {};
-    for(let i=0; i<nums.length; i++){
-        if(comp[nums[i] ]>=0){
-            return [ comp[nums[i] ] , i]
-        }
-        comp[target-nums[i]] = i
+// Limit inputs to integers whose representation is exact in a JS Number.
+function validate(nums, target) {
+    if (!Array.isArray(nums) || !Number.isSafeInteger(target)) {
+        throw new TypeError('Expected an array and a safe integer target');
     }
-};
+    for (const value of nums) {
+        if (!Number.isSafeInteger(value)) throw new TypeError('Expected safe integers');
+    }
+}
+
+function twoSum(nums, target) {
+    validate(nums, target);
+    const seen = new Map();
+    for (const [j, n] of nums.entries()) {
+        const other = target - n;
+        if (seen.has(other)) return [seen.get(other), j];
+        if (!seen.has(n)) seen.set(n, j);
+    }
+    return undefined;
+}
+
+// Same result, with the lookup reversed. Keys are the numbers still needed.
+function twoSum2(nums, target) {
+    validate(nums, target);
+    const needed = Object.create(null);
+    for (const [j, n] of nums.entries()) {
+        if (needed[n] !== undefined) return [needed[n], j];
+        const other = target - n;
+        if (needed[other] === undefined) needed[other] = j;
+    }
+    return undefined;
+}
+
+if (typeof module !== 'undefined') module.exports = {twoSum, twoSum2};
