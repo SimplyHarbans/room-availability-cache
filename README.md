@@ -1,6 +1,31 @@
-# JavaScript collections · availability under delayed responses
+# Room Availability Cache
 
-An earlier search said a room was free. A later search said it was taken. The earlier response arrived last. Which answer should the desk display?
+Birch was free when a coordinator first searched. Another band booked it. The older reply arrived last. What should the desk show?
+
+Run this offline [Timbre](https://github.com/SimplyHarbans/timbre-studio) example using Node.js 20 or later. It uses a simulated clock so you can reproduce the exact expiry without a network connection.
+
+```sh
+node desk.js
+node --test
+```
+
+| Elapsed time | Calendar evidence | What the coordinator sees |
+| --- | --- | --- |
+| 200 ms | Revision 12 arrived first | Occupied. Offer another slot. |
+| 400 ms | Revision 11 arrived late and said free | Occupied. Ignore the old reply. |
+| 5,100 ms | Five seconds since the newer search began | Unknown. Refresh the calendar. |
+
+## Replay a different calendar
+
+The [Room Conflict Checker](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) generates the two [sample replies](examples) from dated room schedules. Run its query commands with the same room, start and duration against two revisions of the same calendar. Pass the older file first.
+
+```sh
+node desk.js examples/before.tsv examples/after.tsv
+```
+
+Each UTF-8 file holds one tab-separated row with revision, room, UTC start, duration in minutes and `true` or `false`. The replay rejects invalid timestamps, different slots or a non-increasing revision and exits with code 2. It trusts the caller to use the same calendar. It cannot detect a later booking until the caller supplies a change or the answer expires. Always ask the calendar again before committing a reservation.
+
+## Use the cache directly
 
 ```js
 const {AvailabilityCache} = require('./availability');
@@ -28,7 +53,7 @@ A pair search needs the oldest matching index. A cache needs the most recently r
 Use Node.js 20 or later. No package installation is required.
 
 ```sh
-node --test algorithms.test.js availability.test.js
+node --test
 ```
 
 ## Try the examples
@@ -55,4 +80,4 @@ The pair functions accept safe integers and return `undefined` when there is no 
 
 [Tests](algorithms.test.js) compare both searches with a nested loop across 42,966 input and target combinations. They also check duplicate values, range limits, key identity and cache eviction order.
 
-Explore the corresponding [Java](https://github.com/SimplyHarbans/DataStructures_DesignPatterns_Java) and [Python](https://github.com/SimplyHarbans/DataStructures_DesignPatterns_Python3) examples.
+Explore the corresponding [Java](https://github.com/SimplyHarbans/room-conflict-checker) and [Python](https://github.com/SimplyHarbans/timbre-acceptance) examples.
