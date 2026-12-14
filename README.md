@@ -1,5 +1,17 @@
 # Room Availability Cache
 
+[Run Studio](https://simplyharbans.github.io/workspace/#/demo) · [Architecture](https://simplyharbans.github.io/timbre/) · [All components](https://simplyharbans.github.io/#projects) · [Port Call](https://simplyharbans.github.io/port-call/) · [Engineering blog](https://simplyharbans.github.io/blog/)
+
+**Concurrency · JavaScript**
+
+## Keep an older reply from overwriting new availability
+
+Run `node desk.js` and then `node --test`. Revision 12 should win even when revision 11 arrives last. Expiry must leave the answer unknown.
+
+The [Java schedule checker](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) produces the two TSV snapshots. Compare this failure with [reusing an expired AI answer](https://simplyharbans.github.io/lab/#cache).
+
+---
+
 Birch was free when a coordinator first searched. Another band booked it. The older reply arrived last. What should the desk show?
 
 Run this offline [Timbre](https://github.com/SimplyHarbans/timbre-studio) example using Node.js 20 or later. It uses a simulated clock so you can reproduce the exact expiry without a network connection.
