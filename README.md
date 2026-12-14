@@ -1,22 +1,20 @@
-# Room Availability Cache
+# Room availability cache · JavaScript
 
-**Harbans Singh Grewal** · Technical Lead & Solutions Architect · [End-to-end Software Delivery Intelligence](https://simplyharbans.github.io/ai-engineering/#lifecycle) · [CV](https://simplyharbans.github.io/cv/)
+<a id="keep-an-older-reply-from-overwriting-new-availability"></a>
 
-**Concurrency · JavaScript**
+## What happens when yesterday’s answer arrives last?
 
-I use the source revision to decide which response wins when requests finish out of order. Expiry leaves the operator with an unknown result until the source confirms availability.
+The newer calendar says Birch is booked. An older reply arrives later and says it is free. I use a revision to decide which answer can win and an expiry to decide how long I can use it.
 
-[Run Studio](https://simplyharbans.github.io/workspace/#/demo) · [Spring AI traces and private launch](https://simplyharbans.github.io/studio-ai/) · [Architecture](https://simplyharbans.github.io/timbre/) · [All components](https://simplyharbans.github.io/#projects) · [Port Call](https://simplyharbans.github.io/port-call/) · [Engineering blog](https://simplyharbans.github.io/blog/)
+[Read the cache](availability.js) · [Check the race](availability.test.js) · [Compare with equipment forecasting](https://simplyharbans.github.io/ai-engineering/?events=delayed&logic=arrival#walkthrough)
 
-## Keep an older reply from overwriting new availability
+An expired result is unknown. Reusing an older result would let transport timing decide what the coordinator promises.
 
-Run `node desk.js` and then `node --test`. Revision 12 should win even when revision 11 arrives last. Expiry must leave the answer unknown.
+[Generate the two schedules](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) · [Test a stale retrieval result](https://simplyharbans.github.io/lab/#cache)
 
-The [Java schedule checker](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) produces the two TSV snapshots. Compare this failure with [reusing an expired AI answer](https://simplyharbans.github.io/lab/#cache).
+## Reproduce the delayed reply
 
----
-
-Birch was free when a coordinator first searched. Another band booked it. The older reply arrived last. What should the desk show?
+After both messages, revision 12 must win even when 11 arrived last. Once the clock passes expiry, availability must be unknown.
 
 Run this offline [Timbre](https://github.com/SimplyHarbans/timbre-studio) example using Node.js 20 or later. It uses a simulated clock so you can reproduce the exact expiry without a network connection.
 
@@ -97,3 +95,7 @@ The pair functions accept safe integers and return `undefined` when there is no 
 [Tests](algorithms.test.js) compare both searches with a nested loop across 42,966 input and target combinations. They also check duplicate values, range limits, key identity and cache eviction order.
 
 Explore the corresponding [Java](https://github.com/SimplyHarbans/room-conflict-checker) and [Python](https://github.com/SimplyHarbans/timbre-acceptance) examples.
+
+---
+
+[Harbans Singh Grewal](https://github.com/SimplyHarbans) · [Software Delivery Intelligence](https://simplyharbans.github.io/ai-engineering/#walkthrough) · [Studio architecture](https://simplyharbans.github.io/timbre/) · [All components](https://simplyharbans.github.io/#projects) · [Engineering blog](https://simplyharbans.github.io/blog/) · [CV](https://simplyharbans.github.io/cv/)
