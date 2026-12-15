@@ -1,103 +1,73 @@
 # Room availability cache · JavaScript
 
-[Portfolio in one minute](https://simplyharbans.github.io/#overview) · [When an old decision stops applying](https://simplyharbans.github.io/blog/first-note/)
-
 <a id="keep-an-older-reply-from-overwriting-new-availability"></a>
 
-## What happens when yesterday’s answer arrives last?
+<a id="what-happens-when-yesterdays-answer-arrives-last"></a>
 
-The newer calendar says Birch is booked. An older reply arrives later and says it is free. I use a revision to decide which answer can win and an expiry to decide how long I can use it.
+## Can a late reply reopen a booked room?
 
-[Read the cache](availability.js) · [Check the race](availability.test.js) · [Compare with equipment forecasting](https://simplyharbans.github.io/ai-engineering/?events=delayed&logic=arrival#walkthrough)
+A coordinator checks Birch for an hour at 08:00 UTC. Revision 12 says the room is occupied. Revision 11 arrives later and says it is free. The cache keeps the newer answer until it expires, then tells the coordinator to refresh.
 
-An expired result is unknown. Reusing an older result would let transport timing decide what the coordinator promises.
-
-[Generate the two schedules](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) · [Test a stale retrieval result](https://simplyharbans.github.io/lab/#cache)
+[Try the Studio booking demo](https://simplyharbans.github.io/workspace/#/demo) · [Explore all demos](https://simplyharbans.github.io/#demos) · [Compare a late equipment event](https://simplyharbans.github.io/ai-engineering/?events=delayed&logic=arrival#walkthrough)
 
 ## Reproduce the delayed reply
 
-After both messages, revision 12 must win even when 11 arrived last. Once the clock passes expiry, availability must be unknown.
-
-Run this offline [Timbre](https://github.com/SimplyHarbans/timbre-studio) example using Node.js 20 or later. It uses a simulated clock so you can reproduce the exact expiry without a network connection.
+Run this standalone study from the repository root with Node.js 20 or later. It uses a simulated clock and needs no dependencies or network connection.
 
 ```sh
 node desk.js
 node --test
 ```
 
-| Elapsed time | Calendar evidence | What the coordinator sees |
+| Elapsed | Calendar event | Desk decision |
 | --- | --- | --- |
-| 200 ms | Revision 12 arrived first | Occupied. Offer another slot. |
-| 400 ms | Revision 11 arrived late and said free | Occupied. Ignore the old reply. |
-| 5,100 ms | Five seconds since the newer search began | Unknown. Refresh the calendar. |
+| 200 ms | Revision 12 arrives | Occupied. Offer another slot. |
+| 400 ms | Revision 11 arrives | Ignore it. Birch stays occupied. |
+| 5,100 ms | Five seconds since the newer query started | Unknown. Refresh the calendar. |
+
+## Why keep a revision and an expiry?
+
+A revision settles which reply wins. Expiry limits how long the desk can rely on it. The newer request starts at 100 ms, so 100 ms of its lifetime has already elapsed when its reply arrives. Reading the entry refreshes its place in the eviction queue without extending the deadline.
+
+One [test](availability.test.js) sends an **expired reply with a higher revision**. The desk learns that the calendar changed, even though the reply is too old to display. It discards every older answer and leaves both rooms unknown. Clearing unrelated slots costs extra reads, but one calendar-wide revision still protects evicted keys from late replies.
 
 ## Replay a different calendar
 
-The [Room Conflict Checker](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) generates the two [sample replies](examples) from dated room schedules. Run its query commands with the same room, start and duration against two revisions of the same calendar. Pass the older file first.
+Use the [Java calendar checker](https://github.com/SimplyHarbans/room-conflict-checker#reproduce-a-delayed-reply) to generate two replies to the same query. Pass the older file first. The [replay](desk.js) delivers it last.
 
 ```sh
 node desk.js examples/before.tsv examples/after.tsv
 ```
 
-Each UTF-8 file holds one tab-separated row with revision, room, UTC start, duration in minutes and `true` or `false`. The replay rejects invalid timestamps, different slots or a non-increasing revision and exits with code 2. It trusts the caller to use the same calendar. It cannot detect a later booking until the caller supplies a change or the answer expires. Always ask the calendar again before committing a reservation.
+Each [sample](examples) contains one UTF-8 tab-separated row with revision, room, UTC start, minutes and availability. Mismatched slots, invalid timestamps and revisions that fail to increase cause exit 2. The caller must use the same calendar for both files.
 
 ## Use the cache directly
+
+Use one [AvailabilityCache](availability.js) per calendar. Include room, start and duration in each key. All changes to that calendar must share an increasing revision.
 
 ```js
 const {AvailabilityCache} = require('./availability');
 const desk = new AvailabilityCache({capacity: 50, ttlMs: 5000});
-const slot = 'Loft/2026-09-18T09:00Z/60min';
+const slot = 'Birch/2026-09-18T08:00Z/60min';
 const earlier = desk.begin(slot);
 const later = desk.begin(slot);
-later({revision: 12, available: false});
-earlier({revision: 11, available: true}); // ignored
-desk.get(slot); // false while fresh
-desk.advance(13); // the server announces a calendar change
-desk.get(slot); // undefined, request fresh data
+later({revision: 12, available: false});   // true, accepted
+earlier({revision: 11, available: true});  // false, ignored
+desk.get(slot);                           // false, occupied
+desk.advance(13);
+desk.get(slot);                           // undefined, refresh
 ```
 
-The [availability cache](availability.js) wraps the LRU below. Use one instance per calendar, a stable key for every distinct query, and a single increasing revision shared by that calendar. A change discards all entries, even for other rooms. This conservative choice prevents an evicted key from accepting an older revision without keeping an unbounded list of previously seen keys.
-
-Call `begin` as the request leaves the client. Expiry includes network delay. A cache miss returns `undefined`, so a known occupied slot remains distinct from an unknown one. Callers must discard replies the callback rejects. Always recheck the slot at reservation time. The [tests](availability.test.js) use an injected clock to reproduce arrivals out of order and expiry at the exact deadline.
+The callback reports whether the cache accepted the reply. Only `get` reports availability. A cached `true` still requires a fresh check when reserving the room.
 
 ## Pair lookup and eviction
 
-A pair search needs the oldest matching index. A cache needs the most recently read key. In both problems the choice of *when to update the collection* determines the answer.
-
-## Run locally
-
-Use Node.js 20 or later. No package installation is required.
-
-```sh
-node --test
-```
-
-## Try the examples
-
-```js
-const {twoSum, twoSum2} = require('./TwoSum');
-const {LruCache} = require('./lru');
-
-twoSum([2, 2, 5], 7);   // [0, 2]
-twoSum2([3, 3], 6);     // [0, 1]
-
-const cache = new LruCache(2).set('A', 0).set('B', 2);
-cache.get('A');         // 0, refreshes A
-cache.set('C', 3);
-cache.has('B');         // false
-```
-
-| Implementation | Decision | Cost |
-| --- | --- | --- |
-| [Two Sum](TwoSum.js) | Compare a Map of observed values to an object of needed complements. Preserve the earliest match. | Expected O(n) time and O(n) extra space |
-| [Least recently used cache](lru.js) | Refresh on read and write. A presence check leaves the order unchanged. Evict the oldest entry on overflow. | Bounded by the requested number of entries |
-
-The pair functions accept safe integers and return `undefined` when there is no pair. The cache accepts any Map key, including objects, and uses `has` to distinguish missing entries from stored undefined values. It is process-local and has no expiry policy.
-
-[Tests](algorithms.test.js) compare both searches with a nested loop across 42,966 input and target combinations. They also check duplicate values, range limits, key identity and cache eviction order.
-
-Explore the corresponding [Java](https://github.com/SimplyHarbans/room-conflict-checker) and [Python](https://github.com/SimplyHarbans/timbre-acceptance) examples.
+The underlying [LRU](lru.js) evicts the least recently used entry. Reads and writes refresh the key, while `has` leaves its position unchanged. The [pair searches](TwoSum.js) preserve the earliest matching index instead. The [tests](algorithms.test.js) compare both searches against a nested loop over 42,966 input and target combinations.
 
 ---
+
+[Booking service](https://github.com/SimplyHarbans/timbre-studio) · [Independent checks](https://github.com/SimplyHarbans/timbre-acceptance) · [Try scoped answer caching](https://simplyharbans.github.io/lab/#cache)
+
+[Portfolio in one minute](https://simplyharbans.github.io/#overview) · [When an old decision stops applying](https://simplyharbans.github.io/blog/first-note/)
 
 [Harbans Singh Grewal](https://github.com/SimplyHarbans) · [Software Delivery Intelligence](https://simplyharbans.github.io/ai-engineering/#walkthrough) · [Studio architecture](https://simplyharbans.github.io/timbre/) · [All components](https://simplyharbans.github.io/#projects) · [Engineering blog](https://simplyharbans.github.io/blog/) · [CV](https://simplyharbans.github.io/cv/)
