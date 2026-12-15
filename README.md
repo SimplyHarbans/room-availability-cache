@@ -1,5 +1,7 @@
 # Room availability cache · JavaScript
 
+[Portfolio in one minute](https://simplyharbans.github.io/#overview) · [When an old decision stops applying](https://simplyharbans.github.io/blog/first-note/)
+
 <a id="keep-an-older-reply-from-overwriting-new-availability"></a>
 
 ## What happens when yesterday’s answer arrives last?
